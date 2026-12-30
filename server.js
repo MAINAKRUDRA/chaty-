@@ -13,6 +13,25 @@ const ID = /^ct_[A-Za-z0-9_-]{43}$/;
 const SECRET = /^[A-Za-z0-9_-]{43}$/;
 const valid64 = (s, min, max) => typeof s === 'string' && s.length >= min && s.length <= max && /^[A-Za-z0-9+/]+={0,2}$/.test(s);
 function fail(status, message) { throw Object.assign(new Error(message), { status }); }
+// Direct calling is enabled by default. Set CALL_CONNECTION_MODE=relay to require IP shielding.
+export function buildCallConfig({ mode=process.env.CALL_CONNECTION_MODE||'direct', turnUrls=process.env.TURN_URLS||'', turnSecret=process.env.TURN_SECRET||'', stunUrls=process.env.STUN_URLS||'stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302' }={}) {
+  if(!['direct','relay'].includes(mode))fail(503,'Invalid call connection mode');
+  const urls=turnUrls.split(',').map(s=>s.trim()).filter(Boolean);
+  const relayReady=urls.length>0&&turnSecret.length>0&&urls.every(u=>/^turns?:/.test(u));
+  if(mode==='relay'&&!relayReady)fail(503,'Relay-only calling needs a configured TURN relay.');
+  const iceServers=[];
+  if(mode==='direct') {
+    const stun=stunUrls.split(',').map(s=>s.trim()).filter(Boolean);
+    if(stun.some(u=>!/^stuns?:/.test(u)))fail(503,'Invalid STUN configuration');
+    if(stun.length)iceServers.push({urls:stun});
+  }
+  if(relayReady) {
+    const username=`${Math.floor(Date.now()/1000)+3600}:${randomBytes(12).toString('hex')}`;
+    const credential=createHmac('sha1',turnSecret).update(username).digest('base64');
+    iceServers.push({urls,username,credential});
+  }
+  return {iceTransportPolicy:mode==='relay'?'relay':'all',iceServers};
+}
 export function createApp({ dataDir = process.env.DATA_DIR || './data', origin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000', secure = process.env.NODE_ENV === 'production' } = {}) {
   if (secure && !origin.startsWith('https://')) throw new Error('APP_ORIGIN must use HTTPS in production');
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -110,13 +129,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
     const result=db.prepare('INSERT INTO messages(mid,sender,recipient,iv,body,kind,ttl,created,expires) VALUES(?,?,?,?,?,?,?,?,?)').run(mid,req.uid,recipient,iv,body,kind,ttl,now,expires);
     res.status(201).json({seq:Number(result.lastInsertRowid),created:now,expires});
   });
-  app.get('/api/call-config',(req,res)=> {
-    const urls=(process.env.TURN_URLS||'').split(',').filter(Boolean);
-    if(!urls.length||!process.env.TURN_SECRET||urls.some(u=>!/^turns?:/.test(u)))return res.status(503).json({error:'Calls need a configured TURN relay. Direct IP connections are disabled.'});
-    const username=`${Math.floor(Date.now()/1000)+3600}:${randomBytes(12).toString('hex')}`;
-    const credential=createHmac('sha1',process.env.TURN_SECRET).update(username).digest('base64');
-    res.json({iceTransportPolicy:'relay',iceServers:[{urls,username,credential}]});
-  });
+  app.get('/api/call-config',(_req,res)=>res.json(buildCallConfig()));
   app.delete('/api/account',(req,res)=>{db.prepare('DELETE FROM users WHERE id=?').run(req.uid);res.clearCookie('chaty_session',{path:'/'});res.json({ok:true});});
   app.use(express.static(fileURLToPath(new URL('./public',import.meta.url)),{maxAge:0,etag:false}));
   app.use((err,_req,res,_next)=>res.status(err.status||500).json({error:err.status&&err.status<500?err.message:'Request failed'}));

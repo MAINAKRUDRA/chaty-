@@ -31,18 +31,20 @@ function renderMessages(){const box=$('messages');if(!selected)return;const bott
 action('attachment','change',e=>{const f=e.target.files[0];if(!f)return;if(f.size>384*1024){e.target.value='';throw new Error('Files must be 384 KB or smaller in this preview.');}attachment=f;$('attachment-name').textContent='Attached: '+f.name;});
 action('composer','submit',async e=>{e.preventDefault();if(!selected)return;const text=$('message').value.trim();if(!text&&!attachment)return;e.submitter.disabled=true;const contact=selected;try{const payload={text};if(attachment)payload.file={name:attachment.name,data:b64(await attachment.arrayBuffer())};const message=await seal(identity,contact,payload,'chat',Number($('ttl').value));await api('/messages','POST',message);$('message').value='';attachment=null;$('attachment').value='';$('attachment-name').textContent='Encrypted files up to 384 KB · Expiration cannot erase screenshots or recipient copies';await poll();}finally{e.submitter.disabled=false;}});
 async function sendSignal(peer,payload){await api('/messages','POST',await seal(identity,peer,payload,'signal',3600));}
+function showCallPrivacy(config){$('call-privacy').textContent=config.iceTransportPolicy==='relay'?'Relay-only · Your relay provider can see connection metadata.':'Direct calling enabled · Your contact may see your public IP address. Some networks need a relay.';}
 async function prepareCall(peer,id,video){
   if(call)throw new Error('A call is already in progress');
   const config=await api('/call-config');
   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video});
-  const pc=new RTCPeerConnection({...config,iceTransportPolicy:'relay'});
+  let pc;try{pc=new RTCPeerConnection(config);}catch(error){stream.getTracks().forEach(t=>t.stop());throw error;}
+  showCallPrivacy(config);
   call={id,peer,video,pc,stream,pending:[],localIce:[],signalReady:false,timer:null};
   for(const track of stream.getTracks())pc.addTrack(track,stream);
   $('local-video').srcObject=stream;$('remote-video').srcObject=null;
   pc.ontrack=e=>{$('remote-video').srcObject=e.streams[0];$('remote-video').play().catch(()=>{});};
   pc.onicecandidate=e=>{if(!e.candidate||call?.id!==id)return;const payload={type:'ice',id,candidate:e.candidate.toJSON()};if(call.signalReady)sendSignal(peer,payload).catch(err=>notify(err.message));else call.localIce.push(payload);};
-  pc.onconnectionstatechange=()=>{if(!call||call.id!==id)return;$('call-status').textContent=pc.connectionState==='connected'?'Connected through a relay':pc.connectionState;if(pc.connectionState==='connected')clearTimeout(call.timer);if(['failed','closed'].includes(pc.connectionState))endCall().catch(()=>{});};
-  call.timer=setTimeout(()=>{notify('Call timed out.');endCall().catch(()=>{});},60000);
+  pc.onconnectionstatechange=()=>{if(!call||call.id!==id)return;$('call-status').textContent=pc.connectionState==='connected'?'Connected':pc.connectionState;if(pc.connectionState==='connected')clearTimeout(call.timer);if(['failed','closed'].includes(pc.connectionState))endCall().catch(()=>{});};
+  call.timer=setTimeout(()=>{notify('Call could not connect. Try another network; restrictive networks may need a TURN relay.');endCall().catch(()=>{});},60000);
   $('call-title').textContent=(video?'Video':'Voice')+' call · '+peer.name;$('call-status').textContent='Connecting…';$('answer').hidden=true;$('mute').hidden=false;$('mute').textContent='Mute microphone';if(!$('call-dialog').open)$('call-dialog').showModal();return call;
 }
 async function releaseIce(c){c.signalReady=true;for(const payload of c.localIce)await sendSignal(c.peer,payload);c.localIce=[];}
@@ -51,8 +53,8 @@ action('voice-call','click',()=>startCall(false));action('video-call','click',()
 async function signal(peer,p){if(!p||typeof p.id!=='string')return;
   if(p.type==='offer'){
     if(call){if(call.id!==p.id)await sendSignal(peer,{type:'end',id:p.id});return;}
-    // Check relay availability before displaying an incoming call; never fall back to direct ICE.
-    try{await api('/call-config');}catch{return;}
+    // Both incoming and outgoing calls use the server's selected connection policy.
+    try{showCallPrivacy(await api('/call-config'));}catch{return;}
     call={id:p.id,peer,offer:p.sdp,video:!!p.video,pending:[],timer:setTimeout(()=>endCall().catch(()=>{}),60000)};
     $('call-title').textContent='Incoming '+(p.video?'video':'voice')+' call · '+peer.name;$('call-status').textContent='Answer to allow microphone'+(p.video?' and camera':'');$('answer').hidden=false;$('mute').hidden=true;$('call-dialog').showModal();return;
   }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createApp} from '../server.js';
+import {createApp,buildCallConfig} from '../server.js';
 import {createIdentity,lockVault,unlockVault,seal,open} from '../public/crypto.js';
 const directory=mkdtempSync(join(tmpdir(),'chaty-'));
 let service,server,base;
@@ -28,7 +28,7 @@ test('account, consent, confidentiality, expiration, block and deletion integrat
  assert.ok(!JSON.stringify(service.db.prepare('SELECT * FROM messages').all()).includes('private hello'));
  assert.equal((await request('/messages','GET')).status,401);
  assert.equal((await request('/messages','POST',m,a.cookie,'https://elsewhere.test')).status,403);
- assert.equal((await request('/call-config','GET',undefined,a.cookie)).status,503);
+ const config=await request('/call-config','GET',undefined,a.cookie);assert.equal(config.status,200);assert.equal(config.body.iceTransportPolicy,'all');assert.ok(config.body.iceServers.some(s=>s.urls.some(url=>url.startsWith('stun:'))));
  service.db.prepare('UPDATE messages SET expires=0').run();assert.equal((await request('/messages','GET',undefined,b.cookie)).body.length,0);
  assert.equal((await request('/contacts/'+a.id+'/block','POST',{},b.cookie)).status,200);
  assert.equal((await request('/messages','POST',await seal(a,b,{text:'blocked'}),a.cookie)).status,403);
@@ -37,3 +37,12 @@ test('account, consent, confidentiality, expiration, block and deletion integrat
 });
 test('login and logout enforce sessions; private secrets are not returned',async()=>{const u=await user('Dana');const bad=await request('/login','POST',{id:u.id,secret:'x'.repeat(43)});assert.equal(bad.status,401);const good=await request('/login','POST',{id:u.id,secret:u.secret});assert.equal(good.status,200);assert.equal(good.body.secret,undefined);assert.equal((await request('/logout','POST',{},good.cookie)).status,200);assert.equal((await request('/me','GET',undefined,good.cookie)).status,401);});
 test('database persists across application reopen',()=>{const folder=mkdtempSync(join(tmpdir(),'chaty-reopen-'));let app=createApp({dataDir:folder});app.db.prepare('INSERT INTO users VALUES(?,?,?,?)').run('test-id','Test','public','hash');app.close();app=createApp({dataDir:folder});assert.equal(app.db.prepare('SELECT name FROM users WHERE id=?').get('test-id').name,'Test');app.close();rmSync(folder,{recursive:true,force:true});});
+
+test('call modes allow direct connectivity and preserve optional relay-only policy',()=>{
+ const direct=buildCallConfig({mode:'direct',turnUrls:'',turnSecret:''});assert.equal(direct.iceTransportPolicy,'all');assert.ok(direct.iceServers.length>0);
+ assert.throws(()=>buildCallConfig({mode:'relay',turnUrls:'',turnSecret:''}),{status:503});
+ const relay=buildCallConfig({mode:'relay',turnUrls:'turns:relay.example.test:5349',turnSecret:'test-only-secret'});
+ assert.equal(relay.iceTransportPolicy,'relay');assert.equal(relay.iceServers.length,1);assert.ok(relay.iceServers[0].credential);assert.ok(!JSON.stringify(relay).includes('test-only-secret'));
+ const fallback=buildCallConfig({mode:'direct',turnUrls:'turns:relay.example.test:5349',turnSecret:'test-only-secret'});assert.equal(fallback.iceServers.length,2);
+ assert.throws(()=>buildCallConfig({mode:'invalid'}),{status:503});
+});

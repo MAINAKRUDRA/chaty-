@@ -20,7 +20,9 @@ The service has in-process IP limits, a per-account outgoing storage quota and a
 
 ## Calls
 
-Calls use WebRTC DTLS-SRTP plus encrypted application signaling, with `iceTransportPolicy: relay`. TURN configuration is required and errors fail closed. The relay/network providers observe connection metadata. The remote contact sees your media and can record it. The code has not completed real relay/network media testing, and has no native background call wake-up. One hour credential expiry limits long calls/reconnections. No direct-connection fallback is available.
+Calls use WebRTC DTLS-SRTP plus encrypted application signaling. Direct calling is enabled by default (`iceTransportPolicy: all`) with STUN discovery; contacts can see each other's public IP addresses, and STUN/network providers see connection metadata. Media encryption is unchanged. Some NATs/firewalls require a TURN relay, so enabling direct calls does not guarantee connectivity. Optional TURN configuration provides fallback. Setting `CALL_CONNECTION_MODE=relay` restricts all calls to relays and fails closed when no TURN configuration exists.
+
+The remote contact can record media. The code has not completed real-device/cross-network media testing and has no native background call wake-up. TURN credentials, when configured, expire after one hour and can limit long calls/reconnections.
 
 ## Expiry, deletion and recovery
 

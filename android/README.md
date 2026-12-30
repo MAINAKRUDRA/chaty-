@@ -25,4 +25,4 @@ The published APK and its SHA-256 are in `../download-site/`. Check its signatur
 
 ## Test status
 
-Compilation, Android lint, APK signature verification and package inspection are required for the preview. Physical-device file picker, recovery export/import, microphone/camera and cross-network calling still need device testing. The backend's free-host storage and TURN limitations also apply to the APK. Read the root SECURITY.md.
+Compilation, Android lint, APK signature verification and package inspection are required for the preview. Physical-device file picker, recovery export/import, microphone/camera and cross-network calling still need device testing. The backend's free-host storage limits also apply to the APK. Direct calls are enabled by the remotely loaded client; they may expose public IP addresses to contacts and still need TURN on restrictive networks. Read the root SECURITY.md.

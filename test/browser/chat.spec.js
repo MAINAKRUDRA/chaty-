@@ -10,7 +10,7 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
  await b.getByRole('button',{name:'Accept',exact:true}).click();await a.locator('.contact').click();await b.locator('.contact').click();
  await a.locator('#message').fill('Hello from Alice');await a.getByRole('button',{name:'Send message'}).click();await expect(b.locator('#messages')).toContainText('Hello from Alice');
  await a.locator('#attachment').setInputFiles({name:'hello.txt',mimeType:'text/plain',buffer:Buffer.from('encrypted attachment')});await a.getByRole('button',{name:'Send message'}).click();await expect(b.locator('#messages')).toContainText('hello.txt');
- await b.locator('#voice-call').click();await expect(b.locator('#notice')).toContainText('TURN');
+ const config=await b.request.get('/api/call-config');expect(config.status()).toBe(200);expect((await config.json()).iceTransportPolicy).toBe('all');
  await a.locator('#settings').click();await a.locator('#lock').click();await expect(a.locator('#unlock-form')).toBeVisible();await a.locator('#unlock-password').fill('correct horse battery staple');await a.locator('#unlock-form button').click();await a.locator('.contact').click();await expect(a.locator('#messages')).toContainText('Hello from Alice');
  expect(errors).toEqual([]);await ac.close();await bc.close();
 });

@@ -9,7 +9,7 @@ Private-ID messaging web app. No phone number or email signup. **Experimental 0.
 - Locally encrypted identity vault and encrypted recovery-file export/import. The vault passphrase never goes to the server.
 - Mobile-friendly interface, contact filtering, blocking, logout and account deletion.
 - Message expiry after 1 hour, 1 day or 7 days; 384 KB attachment limit and 20 MB per-sender ciphertext quota.
-- Voice/video call implementation using WebRTC, encrypted signaling and **relay-only** ICE. Disabled until a compatible TURN server is configured.
+- Voice/video calling using WebRTC and encrypted signaling. **Direct connections are enabled** with public STUN discovery; TURN is optional fallback for restrictive networks.
 - SQLite storage, parameterized queries, secure production cookies, origin validation, CSP and request limits. No application access logging, external fonts, ad trackers or analytics.
 
 ## Run locally
@@ -39,7 +39,9 @@ For durable operation, use a persistent host/disk or implement and connect an ex
 
 ## Calling
 
-Configure `TURN_URLS` (comma-separated `turn:` / `turns:` URLs) and `TURN_SECRET` with a coturn-compatible REST credential service. Credentials expire after one hour. The server's shared TURN secret never goes to the client. Relay bandwidth may cost money; this project does not enable a paid relay. With no relay, the UI reports that calling is unavailable. It never silently uses direct connections that expose peers' IP addresses. Voice/video call media must be tested on two real devices and networks with a configured relay before release.
+Direct calling is enabled by default (`CALL_CONNECTION_MODE=direct`). Both web and Android clients receive `iceTransportPolicy: all` and public STUN discovery servers. Your contact can learn your public IP address, and STUN/network providers observe connection metadata. Media remains encrypted by WebRTC DTLS-SRTP and application signaling remains encrypted. STUN does not guarantee connectivity through every NAT/firewall.
+
+`STUN_URLS` accepts comma-separated STUN URLs. To add relay fallback, configure `TURN_URLS` (comma-separated `turn:` / `turns:` URLs) and `TURN_SECRET` for a coturn-compatible REST credential service. Credentials expire after one hour. The shared TURN secret never goes to the client. No paid relay has been provisioned. To disallow direct connections again, set `CALL_CONNECTION_MODE=relay`; this mode refuses calls without a configured relay. Test media on two real devices and networks before relying on calls.
 
 ## Security and scope
 
@@ -49,7 +51,7 @@ The server and hosting/network providers can observe metadata. The server serves
 
 ## Validation
 
-`npm test`: identity recovery, encrypted message round trips, identity binding, contact consent, mailbox isolation, stored ciphertext, expiry, blocking, CSRF origin checks, login/logout/deletion and local database persistence. Browser tests cover two independent users, requests, text, attachment, recovery download, logout/unlock and mobile layout. Relay media tests are pending a TURN deployment.
+`npm test`: identity recovery, encrypted message round trips, identity binding, contact consent, mailbox isolation, stored ciphertext, expiry, blocking, CSRF origin checks, login/logout/deletion and local database persistence. Browser tests cover two independent users, requests, text, attachment, recovery download, logout/unlock and mobile layout. Real-device and cross-network media tests remain pending.
 
 ## Android and iPhone installation (0.1.0)
 
