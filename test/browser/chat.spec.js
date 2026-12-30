@@ -11,6 +11,15 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
  await a.locator('#message').fill('Hello from Alice');await a.getByRole('button',{name:'Send message'}).click();await expect(b.locator('#messages')).toContainText('Hello from Alice');
  await a.locator('#attachment').setInputFiles({name:'hello.txt',mimeType:'text/plain',buffer:Buffer.from('encrypted attachment')});await a.getByRole('button',{name:'Send message'}).click();await expect(b.locator('#messages')).toContainText('hello.txt');
  const config=await b.request.get('/api/call-config');expect(config.status()).toBe(200);expect((await config.json()).iceTransportPolicy).toBe('all');
+
+ for(const button of ['voice-call','video-call']){
+  await a.locator('#'+button).click();await expect(b.locator('#answer')).toBeVisible();await b.locator('#answer').click();
+  await expect(a.locator('#call-status')).toHaveText('Connected',{timeout:30000});await expect(b.locator('#call-status')).toHaveText('Connected',{timeout:30000});
+  for(const page of [a,b])expect(await page.locator('#remote-video').evaluate(el=>el.srcObject.getTracks().map(t=>t.kind))).toContain('audio');
+  if(button==='video-call')for(const page of [a,b])await expect.poll(()=>page.locator('#remote-video').evaluate(el=>el.videoWidth)).toBeGreaterThan(0);
+  await a.locator('#mute').click();await expect(a.locator('#mute')).toHaveText('Unmute microphone');
+  await a.locator('#hangup').click();await expect(b.locator('#call-dialog')).not.toBeVisible();
+ }
  await a.locator('#settings').click();await a.locator('#lock').click();await expect(a.locator('#unlock-form')).toBeVisible();await a.locator('#unlock-password').fill('correct horse battery staple');await a.locator('#unlock-form button').click();await a.locator('.contact').click();await expect(a.locator('#messages')).toContainText('Hello from Alice');
  expect(errors).toEqual([]);await ac.close();await bc.close();
 });
