@@ -1,0 +1,52 @@
+# Chaty
+
+Private-ID messaging web app. No phone number or email signup. **Experimental 0.1 preview, not an audited or untraceable WhatsApp replacement.**
+
+## Implemented
+
+- Random client-generated identities with full, public-key-bound IDs. Requests must be accepted before messaging or calls.
+- Browser-side encryption for one-to-one messages, small attachments and WebRTC signaling; server stores ciphertext.
+- Locally encrypted identity vault and encrypted recovery-file export/import. The vault passphrase never goes to the server.
+- Mobile-friendly interface, contact filtering, blocking, logout and account deletion.
+- Message expiry after 1 hour, 1 day or 7 days; 384 KB attachment limit and 20 MB per-sender ciphertext quota.
+- Voice/video call implementation using WebRTC, encrypted signaling and **relay-only** ICE. Disabled until a compatible TURN server is configured.
+- SQLite storage, parameterized queries, secure production cookies, origin validation, CSP and request limits. No application access logging, external fonts, ad trackers or analytics.
+
+## Run locally
+
+Requires Node.js 24.
+
+```sh
+npm ci
+npm start
+# Open http://localhost:3000
+npm test
+npx playwright install --with-deps chromium
+npm run test:browser
+```
+
+Two browser profiles represent two users. Create an identity in each, save both recovery files, copy one full ID into the other's request dialog, accept, then chat. To use an existing local Chromium: `CHROMIUM_PATH=/usr/bin/chromium npm run test:browser`.
+
+No bundler or CDN scripts are required. The server listens on `0.0.0.0:$PORT`. Health: `/healthz`. Environment settings are in `.env.example`; use your host's environment settings, or `node --env-file=.env server.js` locally. Do not commit credentials.
+
+## Free Render preview
+
+Use a **free Node web service**, branch `main`, build `npm ci --omit=dev`, start `npm start`, health path `/healthz`, region Singapore. Set `NODE_ENV=production`, `NODE_VERSION=24`, `PREVIEW_MODE=true`. The app uses Render's `RENDER_EXTERNAL_URL` for the allowed origin. A custom domain needs an explicit matching `APP_ORIGIN`.
+
+**Render's free local filesystem is ephemeral. Accounts, contact requests and messages can disappear on redeploy/restart.** The UI displays this limitation. Your recovery file retains your keys, but it cannot restore deleted server accounts or history. After a reset, this preview requires a new identity and new requests. Free services also sleep and are not suitable for reliable incoming/background calls. No paid service, disk, database or relay is required to run this demo.
+
+For durable operation, use a persistent host/disk or implement and connect an external database. This repository does not mislabel ephemeral storage as permanent. No always-free durable database or TURN allocation has been provisioned.
+
+## Calling
+
+Configure `TURN_URLS` (comma-separated `turn:` / `turns:` URLs) and `TURN_SECRET` with a coturn-compatible REST credential service. Credentials expire after one hour. The server's shared TURN secret never goes to the client. Relay bandwidth may cost money; this project does not enable a paid relay. With no relay, the UI reports that calling is unavailable. It never silently uses direct connections that expose peers' IP addresses. Voice/video call media must be tested on two real devices and networks with a configured relay before release.
+
+## Security and scope
+
+Read [SECURITY.md](SECURITY.md) before real use. Encryption uses standard Web Crypto primitives, but this application's messaging construction has not received an independent audit. It does **not** implement Signal's Double Ratchet, forward secrecy, post-compromise recovery, key rotation or post-quantum protection. Full ID verification is necessary; display names are not verified identities.
+
+The server and hosting/network providers can observe metadata. The server serves the JavaScript and must be trusted not to replace it. Expiry/deletion cannot erase recipient copies or backups. This is a centralized preview: no blockchain, wallet, Tor integration, decentralized routing, groups, status stories, push notifications, native APK/iOS app, multi-device sync or complete WhatsApp feature parity is claimed.
+
+## Validation
+
+`npm test`: identity recovery, encrypted message round trips, identity binding, contact consent, mailbox isolation, stored ciphertext, expiry, blocking, CSRF origin checks, login/logout/deletion and local database persistence. Browser tests cover two independent users, requests, text, attachment, recovery download, logout/unlock and mobile layout. Relay media tests are pending a TURN deployment.
