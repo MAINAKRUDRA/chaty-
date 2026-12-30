@@ -36,16 +36,17 @@ async function prepareCall(peer,id,video){
   const config=await api('/call-config');
   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video});
   const pc=new RTCPeerConnection({...config,iceTransportPolicy:'relay'});
-  call={id,peer,video,pc,stream,pending:[],timer:null};
+  call={id,peer,video,pc,stream,pending:[],localIce:[],signalReady:false,timer:null};
   for(const track of stream.getTracks())pc.addTrack(track,stream);
   $('local-video').srcObject=stream;$('remote-video').srcObject=null;
   pc.ontrack=e=>{$('remote-video').srcObject=e.streams[0];$('remote-video').play().catch(()=>{});};
-  pc.onicecandidate=e=>{if(e.candidate&&call?.id===id)sendSignal(peer,{type:'ice',id,candidate:e.candidate.toJSON()}).catch(err=>notify(err.message));};
+  pc.onicecandidate=e=>{if(!e.candidate||call?.id!==id)return;const payload={type:'ice',id,candidate:e.candidate.toJSON()};if(call.signalReady)sendSignal(peer,payload).catch(err=>notify(err.message));else call.localIce.push(payload);};
   pc.onconnectionstatechange=()=>{if(!call||call.id!==id)return;$('call-status').textContent=pc.connectionState==='connected'?'Connected through a relay':pc.connectionState;if(pc.connectionState==='connected')clearTimeout(call.timer);if(['failed','closed'].includes(pc.connectionState))endCall().catch(()=>{});};
   call.timer=setTimeout(()=>{notify('Call timed out.');endCall().catch(()=>{});},60000);
   $('call-title').textContent=(video?'Video':'Voice')+' call · '+peer.name;$('call-status').textContent='Connecting…';$('answer').hidden=true;$('mute').hidden=false;$('mute').textContent='Mute microphone';if(!$('call-dialog').open)$('call-dialog').showModal();return call;
 }
-async function startCall(video){if(!selected)return;const c=await prepareCall(selected,crypto.randomUUID(),video);try{await c.pc.setLocalDescription(await c.pc.createOffer());await sendSignal(c.peer,{type:'offer',id:c.id,video,sdp:c.pc.localDescription.toJSON()});$('call-status').textContent='Calling…';}catch(e){await endCall();throw e;}}
+async function releaseIce(c){c.signalReady=true;for(const payload of c.localIce)await sendSignal(c.peer,payload);c.localIce=[];}
+async function startCall(video){if(!selected)return;const c=await prepareCall(selected,crypto.randomUUID(),video);try{await c.pc.setLocalDescription(await c.pc.createOffer());await sendSignal(c.peer,{type:'offer',id:c.id,video,sdp:c.pc.localDescription.toJSON()});await releaseIce(c);$('call-status').textContent='Calling…';}catch(e){await endCall();throw e;}}
 action('voice-call','click',()=>startCall(false));action('video-call','click',()=>startCall(true));
 async function signal(peer,p){if(!p||typeof p.id!=='string')return;
   if(p.type==='offer'){
@@ -60,7 +61,7 @@ async function signal(peer,p){if(!p||typeof p.id!=='string')return;
   if(p.type==='ice'){if(call.pc?.remoteDescription)await call.pc.addIceCandidate(p.candidate);else if(call.pending.length<100)call.pending.push(p.candidate);return;}
   if(p.type==='answer'&&call.pc){await call.pc.setRemoteDescription(p.sdp);for(const candidate of call.pending)await call.pc.addIceCandidate(candidate);call.pending=[];}
 }
-action('answer','click',async()=>{const pending=call;if(!pending?.offer)return;clearTimeout(pending.timer);call=null;try{const c=await prepareCall(pending.peer,pending.id,pending.video);await c.pc.setRemoteDescription(pending.offer);for(const candidate of pending.pending)await c.pc.addIceCandidate(candidate);await c.pc.setLocalDescription(await c.pc.createAnswer());await sendSignal(c.peer,{type:'answer',id:c.id,sdp:c.pc.localDescription.toJSON()});}catch(e){await endCall();throw e;}});
+action('answer','click',async()=>{const pending=call;if(!pending?.offer)return;clearTimeout(pending.timer);call=null;try{const c=await prepareCall(pending.peer,pending.id,pending.video);await c.pc.setRemoteDescription(pending.offer);for(const candidate of pending.pending)await c.pc.addIceCandidate(candidate);await c.pc.setLocalDescription(await c.pc.createAnswer());await sendSignal(c.peer,{type:'answer',id:c.id,sdp:c.pc.localDescription.toJSON()});await releaseIce(c);}catch(e){await endCall();throw e;}});
 async function endCall(send=true){const old=call;call=null;if(old){clearTimeout(old.timer);old.pc?.close();old.stream?.getTracks().forEach(t=>t.stop());if(send)await sendSignal(old.peer,{type:'end',id:old.id}).catch(()=>{});}$('local-video').srcObject=null;$('remote-video').srcObject=null;$('call-dialog').close();}
 action('hangup','click',()=>endCall());action('call-dialog','cancel',e=>{e.preventDefault();return endCall();});action('mute','click',()=>{const track=call?.stream?.getAudioTracks()[0];if(track){track.enabled=!track.enabled;$('mute').textContent=track.enabled?'Mute microphone':'Unmute microphone';}});
 action('lock','click',async()=>{await endCall();await api('/logout','POST',{});clearInterval(pollTimer);identity=null;items=[];location.reload();});
