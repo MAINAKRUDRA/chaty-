@@ -1,6 +1,8 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,chromium} from '@playwright/test';
 test('two independent browsers exchange requests, encrypted text and a file',async({browser})=>{
- const ac=await browser.newContext(),bc=await browser.newContext();const a=await ac.newPage(),b=await bc.newPage();
+ const second=process.env.CHROMIUM_PATH?await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-zygote','--single-process','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']}):browser;
+ const ac=await browser.newContext({serviceWorkers:process.env.CHROMIUM_PATH?'block':'allow'}),bc=await second.newContext({serviceWorkers:process.env.CHROMIUM_PATH?'block':'allow'});const a=await ac.newPage(),b=await bc.newPage();
+ for(const page of [a,b])await page.addInitScript(()=>{const Original=window.RTCPeerConnection;window.__pcs=[];window.RTCPeerConnection=class extends Original{constructor(c){super(c);window.__pcs.push(this);}};});
  const errors=[];a.on('pageerror',e=>errors.push(e.message));b.on('pageerror',e=>errors.push(e.message));
  for(const [page,name] of [[a,'Alice'],[b,'Bob']]){await page.goto('/');await page.locator('#name').fill(name);await page.locator('#password').fill('correct horse battery staple');await page.locator('#create-form button').click();await expect(page.locator('#identity-dialog')).toBeVisible();}
  const aid=await a.locator('#full-id').inputValue(),bid=await b.locator('#full-id').inputValue();expect(aid).toMatch(/^ct_/);
@@ -14,13 +16,13 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
 
  for(const button of ['voice-call','video-call']){
   await a.locator('#'+button).click();await expect(b.locator('#answer')).toBeVisible();await b.locator('#answer').click();
-  await expect(a.locator('#call-status')).toHaveText('Connected',{timeout:30000});await expect(b.locator('#call-status')).toHaveText('Connected',{timeout:30000});
+  try{await expect(a.locator('#call-status')).toHaveText('Connected',{timeout:30000});}catch(e){for(const page of [a,b])console.log(await page.evaluate(()=>({notice:document.getElementById('notice').textContent,pcs:window.__pcs.map(p=>({state:p.connectionState,ice:p.iceConnectionState,signal:p.signalingState,local:!!p.localDescription,remote:!!p.remoteDescription}))})));throw e;}await expect(b.locator('#call-status')).toHaveText('Connected',{timeout:30000});
   for(const page of [a,b])expect(await page.locator('#remote-video').evaluate(el=>el.srcObject.getTracks().map(t=>t.kind))).toContain('audio');
   if(button==='video-call')for(const page of [a,b])await expect.poll(()=>page.locator('#remote-video').evaluate(el=>el.videoWidth)).toBeGreaterThan(0);
   await a.locator('#mute').click();await expect(a.locator('#mute')).toHaveText('Unmute microphone');
   await a.locator('#hangup').click();await expect(b.locator('#call-dialog')).not.toBeVisible();
  }
  await a.locator('#settings').click();await a.locator('#lock').click();await expect(a.locator('#unlock-form')).toBeVisible();await a.locator('#unlock-password').fill('correct horse battery staple');await a.locator('#unlock-form button').click();await a.locator('.contact').click();await expect(a.locator('#messages')).toContainText('Hello from Alice');
- expect(errors).toEqual([]);await ac.close();await bc.close();
+ expect(errors).toEqual([]);await ac.close();await bc.close();if(second!==browser)await second.close();
 });
 test('mobile entry fits viewport',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);await expect(page.locator('#create-form')).toBeVisible();});

@@ -118,7 +118,7 @@ public final class MainActivity extends Activity {
         if(android.os.Build.VERSION.SDK_INT>=28){
             new android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Chaty").setNegativeButton("Use screen lock",getMainExecutor(),(d,w)->startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE)).build().authenticate(new android.os.CancellationSignal(),getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
                 @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){unlocked=true;web.setVisibility(View.VISIBLE);}
-                @Override public void onAuthenticationError(int code,CharSequence message){if(code!=android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code!=android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON)startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE);}
+                @Override public void onAuthenticationError(int code,CharSequence message){if(code!=android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED)startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE);else finish();}
             });
         }else startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE);
     }
