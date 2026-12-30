@@ -28,6 +28,10 @@ Ciphertext is logically removed after expiry (cleanup every minute) and no longe
 
 ## Release prerequisites
 
-Independent security review; adoption of a maintained audited messaging protocol; durable storage and tested recovery; abuse controls; authenticated device management/key rotation; real cross-network call tests; accessibility and load testing; appropriate privacy and retention disclosures. Group messaging, decentralization and native apps require separate implementation.
+Independent security review; adoption of a maintained audited messaging protocol; durable storage and tested recovery; abuse controls; authenticated device management/key rotation; real cross-network call tests; accessibility and load testing; appropriate privacy and retention disclosures. Group messaging, decentralization and fully native messaging clients require separate implementation.
 
 Report suspected vulnerabilities privately to the repository owner; do not put private keys, recovery files, passphrases or message contents in public issues.
+
+## Android preview and installed web app
+
+The Android wrapper serves the same remote application, so its web-delivery trust assumption is unchanged. The native app rejects invalid TLS certificates and cleartext traffic, disables backup and debugging, scopes its download bridge to the exact HTTPS origin/main frame, and only exports to user-selected documents. The signing key is kept outside the repository; only the signed APK and public certificate fingerprint are published. Update trust depends on preserving that private signing key. FLAG_SECURE prevents normal Android screenshots but does not protect a compromised device or external photography. Physical-device behavior still requires validation. The iPhone option is an installed Safari web app with no native IPA distribution; its service worker caches only the public offline page and stylesheet.

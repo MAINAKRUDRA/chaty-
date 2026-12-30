@@ -45,8 +45,14 @@ Configure `TURN_URLS` (comma-separated `turn:` / `turns:` URLs) and `TURN_SECRET
 
 Read [SECURITY.md](SECURITY.md) before real use. Encryption uses standard Web Crypto primitives, but this application's messaging construction has not received an independent audit. It does **not** implement Signal's Double Ratchet, forward secrecy, post-compromise recovery, key rotation or post-quantum protection. Full ID verification is necessary; display names are not verified identities.
 
-The server and hosting/network providers can observe metadata. The server serves the JavaScript and must be trusted not to replace it. Expiry/deletion cannot erase recipient copies or backups. This is a centralized preview: no blockchain, wallet, Tor integration, decentralized routing, groups, status stories, push notifications, native APK/iOS app, multi-device sync or complete WhatsApp feature parity is claimed.
+The server and hosting/network providers can observe metadata. The server serves the JavaScript and must be trusted not to replace it. Expiry/deletion cannot erase recipient copies or backups. This is a centralized preview: no blockchain, wallet, Tor integration, decentralized routing, groups, status stories, push notifications, native iOS app, multi-device sync or complete WhatsApp feature parity is claimed.
 
 ## Validation
 
 `npm test`: identity recovery, encrypted message round trips, identity binding, contact consent, mailbox isolation, stored ciphertext, expiry, blocking, CSRF origin checks, login/logout/deletion and local database persistence. Browser tests cover two independent users, requests, text, attachment, recovery download, logout/unlock and mobile layout. Relay media tests are pending a TURN deployment.
+
+## Android and iPhone installation (0.1.0)
+
+A separate download website is maintained in `download-site/`. The signed Android preview APK, its SHA-256 and signing certificate fingerprint are published there. Native Android source is in [android/](android/README.md). It uses the existing online backend; installing the APK does not remove preview limitations. No automatic Android update installer is included.
+
+For iPhone, open the Chaty web app in Safari, choose **Share → Add to Home Screen**, enable **Open as Web App** if offered, and tap **Add**. This is a free installed web app, not an IPA or App Store release. A web manifest, app icons and a non-sensitive offline fallback are included. API responses and messages are never cached by the service worker. Save your recovery file before switching browser contexts.

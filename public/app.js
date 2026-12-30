@@ -5,7 +5,7 @@ const vaultSlot='chaty.vault.v1';
 function notify(message){$('notice').textContent=message;$('notice').style.display='block';clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').style.display='none',6500);}
 async function api(path,method='GET',data){const res=await fetch('/api'+path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});const json=await res.json().catch(()=>({error:'Server unavailable'}));if(!res.ok)throw new Error(json.error||'Request failed');return json;}
 function action(id,event,fn){$(id).addEventListener(event,async e=>{try{await fn(e);}catch(err){notify(err.message||'Something went wrong');}});}
-function download(data,name,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+function download(data,name,type='application/json'){if(window.chatyDownloads?.postMessage){const bytes=typeof data==='string'?new TextEncoder().encode(data):data;window.chatyDownloads.postMessage(JSON.stringify({type:'download',name,data:b64(bytes)}));return;}const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function savedVault(){return localStorage.getItem(vaultSlot);}
 function authView(){const saved=!!savedVault();$('create-form').hidden=saved;$('unlock-form').hidden=!saved;$('forget-identity').hidden=!saved;}
 async function enter(me){identity={...identity,...me};$('welcome').hidden=true;$('workspace').hidden=false;$('my-name').textContent=identity.name;$('my-avatar').textContent=identity.name.slice(0,1).toUpperCase();$('full-id').value=identity.id;await poll();pollTimer=setInterval(poll,2500);}
@@ -66,5 +66,6 @@ async function endCall(send=true){const old=call;call=null;if(old){clearTimeout(
 action('hangup','click',()=>endCall());action('call-dialog','cancel',e=>{e.preventDefault();return endCall();});action('mute','click',()=>{const track=call?.stream?.getAudioTracks()[0];if(track){track.enabled=!track.enabled;$('mute').textContent=track.enabled?'Mute microphone':'Unmute microphone';}});
 action('lock','click',async()=>{await endCall();await api('/logout','POST',{});clearInterval(pollTimer);identity=null;items=[];location.reload();});
 action('delete-account','click',async()=>{if(!confirm('Permanently delete your server account, contacts and stored messages? This does not erase recipient copies or backups.'))return;await endCall();await api('/account','DELETE',{});localStorage.removeItem(vaultSlot);identity=null;location.reload();});
+window.addEventListener('chaty-native-background',()=>endCall().catch(()=>{}));
 window.addEventListener('pagehide',()=>call?.stream?.getTracks().forEach(t=>t.stop()));
 authView();api('/status').then(s=>$('preview').hidden=!s.preview).catch(()=>{});

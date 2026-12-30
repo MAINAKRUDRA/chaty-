@@ -1,0 +1,15 @@
+import {readFile,stat} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const root=new URL('../download-site/',import.meta.url);
+const release=JSON.parse(await readFile(new URL('release.json',root),'utf8'));
+assert.equal(release.android.status,'released','No APK is ready to publish');
+assert.match(release.version,/^\d+\.\d+\.\d+$/);
+assert.equal(release.android.file,`downloads/chaty-${release.version}-preview.apk`);
+const apk=await readFile(new URL(release.android.file,root));
+assert.equal(apk.length,release.android.bytes);
+assert.equal(createHash('sha256').update(apk).digest('hex'),release.android.sha256);
+assert.match(release.android.certificateSha256,/^[a-f0-9]{64}$/);
+assert.equal(apk.subarray(0,2).toString(),'PK','APK must be a ZIP archive');
+for(const file of ['index.html','style.css','releases.js','icon.svg'])assert.ok((await stat(new URL(file,root))).size>0);
+console.log(`Verified Chaty ${release.version}: ${apk.length} bytes; SHA-256 matches release metadata.`);

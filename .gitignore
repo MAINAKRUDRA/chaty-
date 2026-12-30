@@ -6,3 +6,9 @@ data/
 playwright-report/
 test-results/
 *.sqlite*
+
+android/.gradle/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore
