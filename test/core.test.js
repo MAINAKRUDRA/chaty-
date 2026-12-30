@@ -46,3 +46,15 @@ test('call modes allow direct connectivity and preserve optional relay-only poli
  const fallback=buildCallConfig({mode:'direct',turnUrls:'turns:relay.example.test:5349',turnSecret:'test-only-secret'});assert.equal(fallback.iceServers.length,2);
  assert.throws(()=>buildCallConfig({mode:'invalid'}),{status:503});
 });
+test('two-factor enrollment, required login code and replay rejection',async()=>{
+ const {TOTP,Secret}=await import('otpauth');const u=await user('Factor test');
+ const setup=await request('/2fa/setup','POST',{},u.cookie);assert.equal(setup.status,200);
+ const otp=new TOTP({secret:Secret.fromBase32(setup.body.secret)});const code=otp.generate();
+ assert.equal((await request('/2fa/enable','POST',{code:'invalid'},u.cookie)).status,400);
+ assert.equal((await request('/2fa/enable','POST',{code},u.cookie)).status,200);
+ assert.equal((await request('/login','POST',{id:u.id,secret:u.secret})).status,401);
+ assert.equal((await request('/login','POST',{id:u.id,secret:u.secret,code})).status,401);
+ service.db.prepare('UPDATE factors SET last=-1 WHERE uid=?').run(u.id);
+ assert.equal((await request('/login','POST',{id:u.id,secret:u.secret,code})).status,200);
+ assert.equal((await request('/login','POST',{id:u.id,secret:u.secret,code})).status,401);
+});

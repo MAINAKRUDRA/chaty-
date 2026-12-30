@@ -45,6 +45,8 @@ public final class MainActivity extends Activity {
     private PermissionRequest mediaRequest;
     private byte[] exportBytes;
     private boolean errorShown;
+    private boolean unlocked;
+    private static final int UNLOCK_DEVICE=104;
 
     static boolean trusted(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && "chaty-private.onrender.com".equals(uri.getHost()) && (uri.getPort()==-1 || uri.getPort()==443) && uri.getUserInfo()==null;
@@ -103,7 +105,22 @@ public final class MainActivity extends Activity {
             new AlertDialog.Builder(this).setTitle("Update Android System WebView").setMessage("Encrypted recovery export needs a newer Android System WebView. Update it before creating an account, or use Chaty in your browser.").setPositiveButton("Open browser",(d,w)->{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ORIGIN)));finish();}).setCancelable(false).show();
             return;
         }
-        web.loadUrl(ORIGIN);
+        web.setVisibility(View.INVISIBLE);web.loadUrl(ORIGIN);
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(web==null || unlocked)return;
+        web.setVisibility(View.INVISIBLE);
+        android.app.KeyguardManager km=(android.app.KeyguardManager)getSystemService(KEYGUARD_SERVICE);
+        if(!km.isDeviceSecure()){
+            new AlertDialog.Builder(this).setTitle("Device lock required").setMessage("Set a fingerprint or screen lock in Android settings to protect Chaty.").setPositiveButton("Settings",(d,w)->{startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS));}).setNegativeButton("Close",(d,w)->finish()).setCancelable(false).show();return;
+        }
+        if(android.os.Build.VERSION.SDK_INT>=28){
+            new android.hardware.biometrics.BiometricPrompt.Builder(this).setTitle("Unlock Chaty").setNegativeButton("Use screen lock",getMainExecutor(),(d,w)->startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE)).build().authenticate(new android.os.CancellationSignal(),getMainExecutor(),new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback(){
+                @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult result){unlocked=true;web.setVisibility(View.VISIBLE);}
+                @Override public void onAuthenticationError(int code,CharSequence message){if(code!=android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED && code!=android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON)startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE);}
+            });
+        }else startActivityForResult(km.createConfirmDeviceCredentialIntent("Unlock Chaty","Confirm your device lock"),UNLOCK_DEVICE);
     }
     private void showError(String message){
         if(errorShown || isFinishing())return;errorShown=true;web.setVisibility(View.GONE);
@@ -139,6 +156,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==MEDIA_PERMISSION)completeMedia();}
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==UNLOCK_DEVICE){unlocked=result==RESULT_OK;if(unlocked)web.setVisibility(View.VISIBLE);else finish();}
         if(code==PICK_FILE && fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new Uri[]{data.getData()}:null);fileCallback=null;}
         if(code==SAVE_FILE){
             byte[] bytes=exportBytes;exportBytes=null;
@@ -150,6 +168,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed(){if(web!=null&&web.canGoBack())web.goBack();else super.onBackPressed();}
     @Override protected void onStop(){
+        unlocked=false;if(web!=null)web.setVisibility(View.INVISIBLE);
         if(web!=null)web.evaluateJavascript("window.dispatchEvent(new Event('chaty-native-background'))",null);
         if(mediaRequest!=null){mediaRequest.deny();mediaRequest=null;}super.onStop();
     }

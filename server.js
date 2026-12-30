@@ -1,3 +1,4 @@
+import * as OTPAuth from 'otpauth';
 import express from 'express';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
@@ -41,6 +42,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid TEXT REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS contacts(a TEXT REFERENCES users(id) ON DELETE CASCADE, b TEXT REFERENCES users(id) ON DELETE CASCADE, state TEXT NOT NULL, PRIMARY KEY(a,b));
     CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, mid TEXT UNIQUE NOT NULL, sender TEXT REFERENCES users(id) ON DELETE CASCADE, recipient TEXT REFERENCES users(id) ON DELETE CASCADE, iv TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL, ttl INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS factors(uid TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT -1);
     CREATE INDEX IF NOT EXISTS inbox ON messages(recipient,seq);
     CREATE INDEX IF NOT EXISTS outbox ON messages(sender,seq);`);
   const app = express();
@@ -78,6 +80,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
     const user=db.prepare('SELECT * FROM users WHERE id=?').get(id);
     const candidate=Buffer.from(hash(secret),'hex');
     if(!timingSafeEqual(candidate,Buffer.from(user?.secret||'0'.repeat(64),'hex')) || !user) fail(401,'Unable to unlock account');
+    const factor=db.prepare('SELECT * FROM factors WHERE uid=? AND enabled=1').get(id);
+    if(factor&&!verifyFactor(factor,req.body.code))fail(401,'Authenticator code required or invalid');
     session(res,id); res.json({id:user.id,name:user.name,pub:user.pub});
   });
   app.use('/api',(req,_res,next) => {
@@ -88,6 +92,34 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
   });
   const blocked=(a,b)=>!!db.prepare("SELECT 1 FROM contacts WHERE ((a=? AND b=?) OR (a=? AND b=?)) AND state='blocked'").get(a,b,b,a);
   const accepted=(a,b)=>!blocked(a,b)&&!!db.prepare("SELECT 1 FROM contacts WHERE ((a=? AND b=?) OR (a=? AND b=?)) AND state='accepted'").get(a,b,b,a);
+  function verifyFactor(factor,code){
+    if(typeof code!=='string'||!/^\d{6}$/.test(code))return false;
+    const otp=new OTPAuth.TOTP({secret:OTPAuth.Secret.fromBase32(factor.secret)});
+    const delta=otp.validate({token:code,window:1});
+    if(delta===null)return false;
+    const step=Math.floor(Date.now()/30000)+delta;
+    if(step<=factor.last)return false;
+    db.prepare('UPDATE factors SET last=? WHERE uid=?').run(step,factor.uid);return true;
+  }
+  app.get('/api/2fa', (req,res)=>res.json({enabled:!!db.prepare('SELECT 1 FROM factors WHERE uid=? AND enabled=1').get(req.uid)}));
+  app.post('/api/2fa/setup',authLimit,(req,res)=>{
+    if(db.prepare('SELECT 1 FROM factors WHERE uid=? AND enabled=1').get(req.uid))fail(409,'Two-factor authentication already enabled');
+    const otp=new OTPAuth.TOTP({issuer:'Chaty',label:req.uid,secret:new OTPAuth.Secret({size:20})});
+    db.prepare('INSERT OR REPLACE INTO factors(uid,secret) VALUES(?,?)').run(req.uid,otp.secret.base32);
+    res.json({secret:otp.secret.base32,uri:otp.toString()});
+  });
+  app.post('/api/2fa/enable',authLimit,(req,res)=>{
+    const factor=db.prepare('SELECT * FROM factors WHERE uid=? AND enabled=0').get(req.uid);
+    if(!factor||!verifyFactor(factor,req.body.code))fail(400,'Invalid authenticator code');
+    db.prepare('UPDATE factors SET enabled=1 WHERE uid=?').run(req.uid);
+    db.prepare('DELETE FROM sessions WHERE uid=? AND token<>?').run(req.uid,req.sessionHash);
+    res.json({ok:true});
+  });
+  app.post('/api/2fa/disable',authLimit,(req,res)=>{
+    const factor=db.prepare('SELECT * FROM factors WHERE uid=? AND enabled=1').get(req.uid);
+    if(!factor||!verifyFactor(factor,req.body.code))fail(400,'Invalid authenticator code');
+    db.prepare('DELETE FROM factors WHERE uid=?').run(req.uid);res.json({ok:true});
+  });
   app.post('/api/logout',(req,res)=> {db.prepare('DELETE FROM sessions WHERE token=?').run(req.sessionHash);res.clearCookie('chaty_session',{path:'/',secure,httpOnly:true,sameSite:'strict'});res.json({ok:true});});
   app.get('/api/me',(req,res)=>res.json(db.prepare('SELECT id,name,pub FROM users WHERE id=?').get(req.uid)));
   app.get('/api/contacts',(req,res)=>res.json(db.prepare(`SELECT c.a,c.b,c.state,u.id,u.name,u.pub FROM contacts c JOIN users u ON u.id=CASE WHEN c.a=? THEN c.b ELSE c.a END WHERE c.a=? OR c.b=?`).all(req.uid,req.uid,req.uid).filter(c=>c.state!=='blocked'||c.a===req.uid)));
