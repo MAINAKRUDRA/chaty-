@@ -9,5 +9,5 @@ Status: preparation; not released.
 - Encrypted messages and call signaling stay off-chain. No public IPFS uploads or on-chain contact graph.
 - Wallet addresses and connection metadata are visible to the authentication service. This is wallet-authenticated messaging, not anonymous or fully decentralized storage.
 - Reown project ID configured. Live mobile wallet pairing still requires testing on the final isolated deployment.
-- Deployment awaits the user's choice about isolated hosting versus shared Render free limits.
+- Deployment uses separate free Render services in the existing workspace, as authorized. Free quotas are shared.
 - Existing Chaty main branch, websites, database and APK remain unchanged.

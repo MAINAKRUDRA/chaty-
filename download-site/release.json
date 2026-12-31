@@ -1,19 +1,19 @@
 {
-  "version": "0.2.0",
+  "version": "2.0.0",
   "channel": "preview",
   "releaseDate": "2026-12-31",
   "android": {
     "status": "released",
-    "file": "downloads/chaty-0.2.0-preview.apk",
-    "package": "com.chaty.privatechat",
-    "versionCode": 2,
+    "file": "downloads/chaty-2.0.0-preview.apk",
+    "package": "com.chaty.web3",
+    "versionCode": 1,
     "minAndroid": "8.0",
     "bytes": 912632,
-    "sha256": "be3d210970ea32c5d6063ed38dd70643333fb2ac72d0dfc37eac041a36513651",
+    "sha256": "a643046655ccbe64f21120a6a9a8222381f6256ff2567cd93319a8b4f56e200b",
     "certificateSha256": "f69ffa120a3d7ac56610806f812b39f21cb329d6f22e495bb36235708a3938ec"
   },
   "ios": {
     "type": "web-app",
-    "url": "https://chaty-private.onrender.com"
+    "url": "https://chaty-2-web3.onrender.com"
   }
 }
