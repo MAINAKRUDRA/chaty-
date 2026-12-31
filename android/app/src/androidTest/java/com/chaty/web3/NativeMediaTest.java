@@ -17,6 +17,7 @@ import static org.junit.Assert.*;
 /** Real WebView capture/permission and RTP loopback. Not a two-device network test. */
 @RunWith(AndroidJUnit4.class)
 public class NativeMediaTest {
+ private void insCleanup(){InstrumentationRegistry.getInstrumentation().runOnMainSync(()->android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(null));}
  @Test public void cameraMicrophoneAndRtpLoopback() throws Exception {
   var instrumentation=InstrumentationRegistry.getInstrumentation();
   var device=UiDevice.getInstance(instrumentation);
@@ -45,6 +46,13 @@ public class NativeMediaTest {
     "const until=Date.now()+30000;while(Date.now()<until){let ok=true;for(const p of [a,b]){const s=Array.from((await p.getStats()).values());for(const kind of ['audio','video'])ok=ok&&s.some(r=>r.type==='inbound-rtp'&&r.kind===kind&&r.bytesReceived>0)}if(ok&&document.getElementById('a').videoWidth>0&&document.getElementById('b').videoWidth>0){window.result='passed';break}await new Promise(r=>setTimeout(r,250))}if(window.result!=='passed')throw Error('RTP or decoded video missing');stream.getTracks().forEach(t=>t.stop());a.close();b.close();"+
     "}catch(e){window.result='failed: '+e.message;console.error(window.result)}})();</script></body></html>";
    instrumentation.runOnMainSync(()->{
+    android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient(){
+     @Override public android.webkit.WebResourceResponse shouldInterceptRequest(android.webkit.WebResourceRequest request){
+      if(request.getUrl().toString().equals(BuildConfig.APP_ORIGIN+"/__native_media_test"))
+       return new android.webkit.WebResourceResponse("text/html","UTF-8",new java.io.ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+      return null;
+     }
+    });
     web.setWebViewClient(new android.webkit.WebViewClient(){
      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view,android.webkit.WebResourceRequest request){
       if(request.getUrl().toString().equals(BuildConfig.APP_ORIGIN+"/__native_media_test"))
@@ -74,6 +82,7 @@ public class NativeMediaTest {
    if(!"\"passed\"".equals(result))instrumentation.runOnMainSync(()->System.out.println("Native WebView URL: "+web.getUrl()+" camera="+context.checkSelfPermission(android.Manifest.permission.CAMERA)+" microphone="+context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)));
    assertEquals("\"passed\"",result);
   } finally {
+   insCleanup();
    if(activity!=null){MainActivity closing=activity;instrumentation.runOnMainSync(closing::finish);}
    device.executeShellCommand("locksettings clear --old "+pin);
   }

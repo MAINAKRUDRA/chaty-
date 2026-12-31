@@ -37,7 +37,7 @@ public class MetaMaskLoginTest {
  private void waitJs(WebView web,String condition) throws Exception {
   long end=System.currentTimeMillis()+60000;
   do {if("true".equals(eval(web,condition)))return;Thread.sleep(500);}while(System.currentTimeMillis()<end);
-  fail("Chaty stage timed out: "+stage+"; notice="+eval(web,"document.getElementById('notice')?.textContent"));
+  fail("Chaty stage timed out: "+stage+"; state="+eval(web,"JSON.stringify({notice:document.getElementById('notice')?.textContent,help:document.getElementById('wallet-help')?.textContent,linkVisible:!document.getElementById('metamask-open')?.hidden})"));
  }
  private void unlock() throws Exception {
   var pin=device.wait(Until.findObject(By.clazz("android.widget.EditText")),20000);
@@ -46,6 +46,7 @@ public class MetaMaskLoginTest {
  @Test public void realWalletConnectionAndLoginSignature() throws Exception {
   var context=ins.getTargetContext();MainActivity activity=null;WebView web=null;
   try {
+   androidx.test.uiautomator.Configurator.getInstance().setWaitForIdleTimeout(500);
    context.startActivity(MainActivity.externalIntent(Uri.parse("https://metamask.app.link")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
    optional("terms-of-use-scroll-end-arrow-button-id");
    optional("terms-of-use-checkbox");optional("terms-of-use-accept-button-id");
@@ -69,6 +70,8 @@ public class MetaMaskLoginTest {
    stage="WalletConnect pairing link";waitJs(web,"!document.getElementById('metamask-open').hidden");
    eval(web,"document.getElementById('metamask-open').click()");
    tap("connect-button");
+   Thread.sleep(1500);
+   var connectionState=new java.io.ByteArrayOutputStream();device.dumpWindowHierarchy(connectionState);System.out.println("Post-connect wallet UI: "+connectionState.toString());
    stage="return after pairing";context.startActivity(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));unlock();
    stage="login signing link";waitJs(web,"!document.getElementById('metamask-open').hidden && document.getElementById('wallet-help').textContent.includes('sign')");
    eval(web,"document.getElementById('metamask-open').click()");
