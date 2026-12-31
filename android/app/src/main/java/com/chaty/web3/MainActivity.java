@@ -51,6 +51,21 @@ public final class MainActivity extends Activity {
     static boolean trusted(Uri uri) {
         return uri != null && "https".equals(uri.getScheme()) && Uri.parse(ORIGIN).getHost().equals(uri.getHost()) && (uri.getPort()==-1 || uri.getPort()==443) && uri.getUserInfo()==null;
     }
+    static Intent externalIntent(Uri uri) {
+        Intent intent=new Intent(Intent.ACTION_VIEW,uri).addCategory(Intent.CATEGORY_BROWSABLE);
+        if ("https".equals(uri.getScheme()) && "metamask.app.link".equals(uri.getHost()) && uri.getUserInfo()==null && (uri.getPort()==-1 || uri.getPort()==443)) intent.setPackage("io.metamask");
+        return intent;
+    }
+    private void openExternal(Uri uri) {
+        Intent intent=externalIntent(uri);
+        try { startActivity(intent); }
+        catch(android.content.ActivityNotFoundException missing) {
+            if(intent.getPackage()!=null) {
+                intent.setPackage(null);
+                try { startActivity(intent); } catch(android.content.ActivityNotFoundException absent) { tell("Install MetaMask or a browser to continue."); }
+            } else tell("Install the selected wallet to continue.");
+        }
+    }
     private void tell(String text) { Toast.makeText(this,text,Toast.LENGTH_LONG).show(); }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -69,11 +84,11 @@ public final class MainActivity extends Activity {
                 if(trusted(request.getUrl()))return false;
                 String scheme=request.getUrl().getScheme();
                 if(request.isForMainFrame() && request.hasGesture() && Arrays.asList("wc","metamask","trust","rainbow","zerion","coinbasewallet").contains(scheme)){
-                    try{startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE));}catch(Exception ignored){tell("Install the selected wallet, or choose another wallet.");}
+                    openExternal(request.getUrl());
                     return true;
                 }
                 if(request.isForMainFrame() && "https".equals(request.getUrl().getScheme())) {
-                    try{startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl()));}catch(Exception ignored){tell("No browser is available.");}
+                    openExternal(request.getUrl());
                 }
                 return true;
             }
