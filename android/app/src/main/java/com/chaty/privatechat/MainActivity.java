@@ -1,4 +1,4 @@
-package com.chaty.privatechat;
+package com.chaty.web3;
 
 import android.Manifest;
 import android.app.Activity;
