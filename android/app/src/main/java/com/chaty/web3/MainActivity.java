@@ -67,6 +67,11 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 if(trusted(request.getUrl()))return false;
+                String scheme=request.getUrl().getScheme();
+                if(request.isForMainFrame() && request.hasGesture() && Arrays.asList("wc","metamask","trust","rainbow","zerion","coinbasewallet").contains(scheme)){
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl()).addCategory(Intent.CATEGORY_BROWSABLE));}catch(Exception ignored){tell("Install the selected wallet, or choose another wallet.");}
+                    return true;
+                }
                 if(request.isForMainFrame() && "https".equals(request.getUrl().getScheme())) {
                     try{startActivity(new Intent(Intent.ACTION_VIEW,request.getUrl()));}catch(Exception ignored){tell("No browser is available.");}
                 }

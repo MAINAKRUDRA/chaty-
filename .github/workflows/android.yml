@@ -30,3 +30,7 @@ jobs:
         with:
           name: android-lint-report
           path: android/app/build/reports/lint-results-release.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chaty-web3-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
