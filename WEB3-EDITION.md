@@ -8,6 +8,6 @@ Status: preparation; not released.
 - Chat encryption keys remain separate from wallet signatures. Wallet ownership cannot recover lost message keys.
 - Encrypted messages and call signaling stay off-chain. No public IPFS uploads or on-chain contact graph.
 - Wallet addresses and connection metadata are visible to the authentication service. This is wallet-authenticated messaging, not anonymous or fully decentralized storage.
-- Mobile wallet integration awaits the user's free Reown project ID.
+- Reown project ID configured. Live mobile wallet pairing still requires testing on the final isolated deployment.
 - Deployment awaits the user's choice about isolated hosting versus shared Render free limits.
 - Existing Chaty main branch, websites, database and APK remain unchanged.

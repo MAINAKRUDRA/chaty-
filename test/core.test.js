@@ -1,3 +1,6 @@
+import {Wallet} from 'ethers';
+import {createHash} from 'node:crypto';
+const testWallets=new Map();
 import {test,after,before} from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -9,7 +12,7 @@ const directory=mkdtempSync(join(tmpdir(),'chaty-'));
 let service,server,base;
 before(async()=>{service=createApp({dataDir:directory,origin:'http://localhost:3000',secure:false});server=service.app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));base='http://127.0.0.1:'+server.address().port;});
 after(async()=>{await new Promise(r=>server.close(r));service.close();rmSync(directory,{recursive:true,force:true});});
-async function request(path,method='GET',body,cookie,origin='http://localhost:3000'){const res=await fetch(base+'/api'+path,{method,headers:{'Content-Type':'application/json',origin,...(cookie?{cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};}
+async function request(path,method='GET',body,cookie,origin='http://localhost:3000'){if(['/register','/login'].includes(path)&&body){const id=body.id||'ct_'+createHash('sha256').update(Buffer.from(body.pub,'base64')).digest('base64url');if(!testWallets.has(id))testWallets.set(id,Wallet.createRandom());const w=testWallets.get(id);const challenge=await fetch(base+'/api/wallet/challenge',{method:'POST',headers:{'Content-Type':'application/json',origin:'http://localhost:3000'},body:JSON.stringify({id,address:w.address})});const data=await challenge.json();if(data.message)body={...body,walletProof:{message:data.message,signature:await w.signMessage(data.message)}};}const res=await fetch(base+'/api'+path,{method,headers:{'Content-Type':'application/json',origin,...(cookie?{cookie}:{})},body:body===undefined?undefined:JSON.stringify(body)});return {status:res.status,body:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]};}
 async function user(name){const identity=await createIdentity();const result=await request('/register','POST',{name,pub:identity.pub,secret:identity.secret});assert.equal(result.status,201);assert.equal(result.body.id,identity.id);return {...identity,cookie:result.cookie};}
 test('encrypted identity recovery round trip and wrong-passphrase rejection',async()=>{const a=await createIdentity();const vault=await lockVault(a,'a long recovery passphrase');assert.ok(!JSON.stringify(vault).includes(a.secret));assert.deepEqual(await unlockVault(vault,'a long recovery passphrase'),a);await assert.rejects(unlockVault(vault,'incorrect passphrase'));});
 test('message round trip and recipient identity binding',async()=>{const a=await createIdentity(),b=await createIdentity(),c=await createIdentity();const m=await seal(a,b,{text:'hello',file:{name:'note.txt',data:'aGk='}});assert.deepEqual(await open(b,a,m),{text:'hello',file:{name:'note.txt',data:'aGk='}});await assert.rejects(open(c,a,m));await assert.rejects(seal(a,{...b,pub:c.pub},{text:'hello'}));});
@@ -57,4 +60,14 @@ test('two-factor enrollment, required login code and replay rejection',async()=>
  service.db.prepare('UPDATE factors SET last=-1 WHERE uid=?').run(u.id);
  assert.equal((await request('/login','POST',{id:u.id,secret:u.secret,code})).status,200);
  assert.equal((await request('/login','POST',{id:u.id,secret:u.secret,code})).status,401);
+});
+test('wallet login rejects missing proof and replayed signatures',async()=>{
+ const u=await user('Wallet replay');const signer=testWallets.get(u.id);
+ const headers={'Content-Type':'application/json',origin:'http://localhost:3000'};
+ const challenge=await fetch(base+'/api/wallet/challenge',{method:'POST',headers,body:JSON.stringify({id:u.id,address:signer.address})});
+ const {message}=await challenge.json();const walletProof={message,signature:await signer.signMessage(message)};
+ const login=body=>fetch(base+'/api/login',{method:'POST',headers,body:JSON.stringify(body)});
+ assert.equal((await login({id:u.id,secret:u.secret})).status,401);
+ assert.equal((await login({id:u.id,secret:u.secret,walletProof})).status,200);
+ assert.equal((await login({id:u.id,secret:u.secret,walletProof})).status,401);
 });

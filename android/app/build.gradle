@@ -2,12 +2,14 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.chaty.web3'
     compileSdk 35
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'com.chaty.web3'
         minSdk 26
         targetSdk 35
         versionCode 1
         versionName '2.0.0'
+        buildConfigField 'String', 'APP_ORIGIN', '"' + (System.getenv('CHATY_WEB3_ORIGIN') ?: 'https://unconfigured.invalid') + '"'
     }
     signingConfigs {
         release {

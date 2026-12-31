@@ -1,3 +1,4 @@
+import {walletAuth} from './wallet-auth.js';
 import * as OTPAuth from 'otpauth';
 import express from 'express';
 import helmet from 'helmet';
@@ -48,7 +49,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
   const app = express();
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
-  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], connectSrc: ["'self'"], imgSrc: ["'self'", 'blob:', 'data:'], mediaSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: secure ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], connectSrc: ["'self'",'https://*.walletconnect.com','https://*.walletconnect.org','wss://*.walletconnect.com','wss://*.walletconnect.org','https://*.reown.com'], imgSrc: ["'self'", 'blob:', 'data:'], mediaSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: secure ? [] : null } } }));
   app.use((_req,res,next) => { res.set('Permissions-Policy','camera=(self), microphone=(self), geolocation=()'); next(); });
   app.get('/api/status', (_req,res)=>res.json({preview:process.env.PREVIEW_MODE==='true'}));
   app.get('/healthz', (_req,res) => { db.prepare('SELECT 1').get(); res.json({ok:true}); });
@@ -66,17 +67,23 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
     db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(token),uid,Date.now()+12*3600_000);
     res.cookie('chaty_session',token,{httpOnly:true,secure,sameSite:'strict',maxAge:12*3600_000,path:'/'});
   }
+  const wallet=walletAuth(db,origin);
+  app.post('/api/wallet/challenge',rateLimit({windowMs:15*60_000,limit:60}),wallet.challenge);
+  app.use(['/api/register','/api/login'],(req,res,next)=>{req.chatIdentity=req.originalUrl==='/api/register'?idFor(req.body.pub||''):req.body.id;next();},wallet.verify);
   app.post('/api/register',authLimit,(req,res) => {
     const {name,pub,secret}=req.body;
     if (typeof name!=='string' || !name.trim() || name.length>40 || !valid64(pub,88,88) || Buffer.from(pub,'base64').length!==65 || Buffer.from(pub,'base64')[0]!==4 || !SECRET.test(secret)) fail(400,'Invalid identity');
     const id=idFor(pub);
     if(db.prepare('SELECT id FROM users WHERE id=?').get(id)) fail(409,'Identity already registered');
+    if(db.prepare('SELECT 1 FROM wallets WHERE address=?').get(req.walletAddress))fail(409,'Wallet already registered. Import your Chaty 2.0 recovery file.');
     db.prepare('INSERT INTO users VALUES(?,?,?,?)').run(id,name.trim(),pub,hash(secret));
+    db.prepare('INSERT INTO wallets VALUES(?,?)').run(id,req.walletAddress);
     session(res,id);res.status(201).json({id,name:name.trim(),pub});
   });
   app.post('/api/login',authLimit,(req,res) => {
     const {id,secret}=req.body;
     if(typeof id!=='string'||typeof secret!=='string'||!ID.test(id)||!SECRET.test(secret)) fail(401,'Unable to unlock account');
+    if(db.prepare('SELECT address FROM wallets WHERE uid=?').get(id)?.address!==req.walletAddress)fail(401,'Wallet does not match this identity');
     const user=db.prepare('SELECT * FROM users WHERE id=?').get(id);
     const candidate=Buffer.from(hash(secret),'hex');
     if(!timingSafeEqual(candidate,Buffer.from(user?.secret||'0'.repeat(64),'hex')) || !user) fail(401,'Unable to unlock account');

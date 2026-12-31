@@ -37,7 +37,7 @@ import java.util.Collections;
 
 /** An HTTPS-only client for the Chaty preview. No contact, phone, SMS or storage access. */
 public final class MainActivity extends Activity {
-    private static final String ORIGIN = "https://chaty-private.onrender.com";
+    private static final String ORIGIN = BuildConfig.APP_ORIGIN;
     private static final int PICK_FILE=101, SAVE_FILE=102, MEDIA_PERMISSION=103;
     private WebView web;
     private LinearLayout root;
@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     private static final int UNLOCK_DEVICE=104;
 
     static boolean trusted(Uri uri) {
-        return uri != null && "https".equals(uri.getScheme()) && "chaty-private.onrender.com".equals(uri.getHost()) && (uri.getPort()==-1 || uri.getPort()==443) && uri.getUserInfo()==null;
+        return uri != null && "https".equals(uri.getScheme()) && Uri.parse(ORIGIN).getHost().equals(uri.getHost()) && (uri.getPort()==-1 || uri.getPort()==443) && uri.getUserInfo()==null;
     }
     private void tell(String text) { Toast.makeText(this,text,Toast.LENGTH_LONG).show(); }
     @Override public void onCreate(Bundle state) {

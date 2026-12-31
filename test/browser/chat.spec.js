@@ -1,8 +1,13 @@
+import {Wallet} from 'ethers';
 import {test,expect,chromium} from '@playwright/test';
 test('two independent browsers exchange requests, encrypted text and a file',async({browser})=>{
  const second=process.env.CHROMIUM_PATH?await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-zygote','--single-process','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']}):browser;
  const ac=await browser.newContext({serviceWorkers:process.env.CHROMIUM_PATH?'block':'allow'}),bc=await second.newContext({serviceWorkers:process.env.CHROMIUM_PATH?'block':'allow'});const a=await ac.newPage(),b=await bc.newPage();
  for(const page of [a,b])await page.addInitScript(()=>{const Original=window.RTCPeerConnection;window.__pcs=[];window.RTCPeerConnection=class extends Original{constructor(c){super(c);window.__pcs.push(this);}};});
+ for(const page of [a,b]){
+  const signer=Wallet.createRandom();await page.exposeFunction('testWalletSign',message=>signer.signMessage(message));
+  await page.route('**/wallet.js',route=>route.fulfill({contentType:'text/javascript',body:`export async function walletProof(id){const r=await fetch('/api/wallet/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,address:'${signer.address}'})});const {message}=await r.json();return {message,signature:await window.testWalletSign(message)};}`}));
+ }
  const errors=[];a.on('pageerror',e=>errors.push(e.message));b.on('pageerror',e=>errors.push(e.message));
  for(const [page,name] of [[a,'Alice'],[b,'Bob']]){await page.goto('/');await page.locator('#name').fill(name);await page.locator('#password').fill('correct horse battery staple');await page.locator('#create-form button').click();await expect(page.locator('#identity-dialog')).toBeVisible();}
  const aid=await a.locator('#full-id').inputValue(),bid=await b.locator('#full-id').inputValue();expect(aid).toMatch(/^ct_/);
