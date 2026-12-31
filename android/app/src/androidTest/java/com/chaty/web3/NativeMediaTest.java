@@ -44,7 +44,7 @@ public class NativeMediaTest {
     "await a.setLocalDescription(await a.createOffer());await b.setRemoteDescription(a.localDescription);for(const c of qb)await b.addIceCandidate(c);await b.setLocalDescription(await b.createAnswer());await a.setRemoteDescription(b.localDescription);for(const c of qa)await a.addIceCandidate(c);"+
     "const until=Date.now()+30000;while(Date.now()<until){let ok=true;for(const p of [a,b]){const s=Array.from((await p.getStats()).values());for(const kind of ['audio','video'])ok=ok&&s.some(r=>r.type==='inbound-rtp'&&r.kind===kind&&r.bytesReceived>0)}if(ok&&document.getElementById('a').videoWidth>0&&document.getElementById('b').videoWidth>0){window.result='passed';break}await new Promise(r=>setTimeout(r,250))}if(window.result!=='passed')throw Error('RTP or decoded video missing');stream.getTracks().forEach(t=>t.stop());a.close();b.close();"+
     "}catch(e){window.result='failed: '+e.message;console.error(window.result)}})();</script></body></html>";
-   instrumentation.runOnMainSync(()->web.loadDataWithBaseURL(BuildConfig.APP_ORIGIN+"/",html,"text/html","UTF-8",null));
+   instrumentation.runOnMainSync(()->web.loadDataWithBaseURL(BuildConfig.APP_ORIGIN+"/",html,"text/html","UTF-8",BuildConfig.APP_ORIGIN+"/"));
    var consent=device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile("(?i)continue"))),20000);
    if(consent==null){
     var dump=new java.io.ByteArrayOutputStream();device.dumpWindowHierarchy(dump);System.out.println(dump.toString());
@@ -62,6 +62,7 @@ public class NativeMediaTest {
     if(result!=null&&(result.contains("passed")||result.contains("failed:")))break;
     Thread.sleep(250);
    }
+   if(!"\"passed\"".equals(result))instrumentation.runOnMainSync(()->System.out.println("Native WebView URL: "+web.getUrl()+" camera="+context.checkSelfPermission(android.Manifest.permission.CAMERA)+" microphone="+context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)));
    assertEquals("\"passed\"",result);
   } finally {
    if(activity!=null){MainActivity closing=activity;instrumentation.runOnMainSync(closing::finish);}
