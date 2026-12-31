@@ -32,7 +32,7 @@ export function buildCallConfig({ mode=process.env.CALL_CONNECTION_MODE||'direct
     const credential=createHmac('sha1',turnSecret).update(username).digest('base64');
     iceServers.push({urls,username,credential});
   }
-  return {iceTransportPolicy:mode==='relay'?'relay':'all',iceServers};
+  return {iceTransportPolicy:mode==='relay'?'relay':'all',iceServers,iceCandidatePoolSize:1};
 }
 export function createApp({ dataDir = process.env.DATA_DIR || './data', origin = process.env.APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:3000', secure = process.env.NODE_ENV === 'production' } = {}) {
   if (secure && !origin.startsWith('https://')) throw new Error('APP_ORIGIN must use HTTPS in production');

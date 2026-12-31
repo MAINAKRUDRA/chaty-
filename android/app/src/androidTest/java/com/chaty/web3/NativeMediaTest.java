@@ -38,7 +38,7 @@ public class NativeMediaTest {
     "window.result='pending';(async()=>{try{"+
     "await import('"+BuildConfig.APP_ORIGIN+"/wallet.js');"+
     "const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});"+
-    "const a=new RTCPeerConnection({iceServers:[]}),b=new RTCPeerConnection({iceServers:[]});window.peers=[a,b];window.stream=stream;"+
+    "const config={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}],iceCandidatePoolSize:1};const a=new RTCPeerConnection(config),b=new RTCPeerConnection(config);window.peers=[a,b];window.stream=stream;"+
     "const qa=[],qb=[];a.onicecandidate=e=>{if(e.candidate){if(b.remoteDescription)b.addIceCandidate(e.candidate);else qb.push(e.candidate)}};b.onicecandidate=e=>{if(e.candidate){if(a.remoteDescription)a.addIceCandidate(e.candidate);else qa.push(e.candidate)}};"+
     "a.ontrack=e=>document.getElementById('a').srcObject=e.streams[0];b.ontrack=e=>document.getElementById('b').srcObject=e.streams[0];"+
     "stream.getTracks().forEach(t=>{a.addTrack(t,stream);b.addTrack(t.clone(),stream)});"+
