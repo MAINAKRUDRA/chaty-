@@ -25,6 +25,15 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
   try{await expect(a.locator('#call-status')).toHaveText('Connected',{timeout:30000});}catch(e){for(const page of [a,b])console.log(await page.evaluate(()=>({notice:document.getElementById('notice').textContent,pcs:window.__pcs.map(p=>({state:p.connectionState,ice:p.iceConnectionState,signal:p.signalingState,local:!!p.localDescription,remote:!!p.remoteDescription}))})));throw e;}await expect(b.locator('#call-status')).toHaveText('Connected',{timeout:30000});
   for(const page of [a,b])expect(await page.locator('#remote-video').evaluate(el=>el.srcObject.getTracks().map(t=>t.kind))).toContain('audio');
   if(button==='video-call')for(const page of [a,b])await expect.poll(()=>page.locator('#remote-video').evaluate(el=>el.videoWidth)).toBeGreaterThan(0);
+  // Verify transport carries media in both directions, not only SDP/ICE success.
+  for(const page of [a,b])for(const kind of button==='video-call'?['audio','video']:['audio']){
+   await expect.poll(()=>page.evaluate(async kind=>{
+    const pc=window.__pcs.findLast(p=>p.connectionState==='connected');
+    if(!pc)return 0;
+    const reports=Array.from((await pc.getStats()).values());
+    return reports.filter(s=>s.type==='inbound-rtp' && s.kind===kind).reduce((n,s)=>n+(s.bytesReceived||0),0);
+   },kind),{timeout:15000,message:`Remote ${kind} packets must arrive`}).toBeGreaterThan(0);
+  }
   await a.locator('#mute').click();await expect(a.locator('#mute')).toHaveText('Unmute microphone');
   await a.locator('#hangup').click();await expect(b.locator('#call-dialog')).not.toBeVisible();
  }
