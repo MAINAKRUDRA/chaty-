@@ -22,6 +22,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+          cache-read-only: false
+      - name: Build instrumentation APKs with bounded dependency retries
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle -p android --no-daemon assembleDebug assembleDebugAndroidTest; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 30
+          done
       - name: Download official MetaMask test APK
         run: |
           curl --fail --location --retry 3 -o /tmp/metamask.apk https://github.com/MetaMask/metamask-mobile/releases/download/v8.23.0/metamask-production-main-8.23.0-8260.apk
