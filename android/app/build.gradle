@@ -9,7 +9,7 @@ android {
         targetSdk 35
         versionCode 1
         versionName '2.0.0'
-        buildConfigField 'String', 'APP_ORIGIN', '"' + (System.getenv('CHATY_WEB3_ORIGIN') ?: 'https://unconfigured.invalid') + '"'
+        buildConfigField 'String', 'APP_ORIGIN', '"' + (System.getenv('CHATY_WEB3_ORIGIN') ?: 'https://chaty-2-web3.onrender.com') + '"'
     }
     signingConfigs {
         release {

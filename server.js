@@ -49,7 +49,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || './data', origin =
   const app = express();
   app.disable('x-powered-by');
   if (process.env.TRUST_PROXY_HOPS) app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
-  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], connectSrc: ["'self'",'https://*.walletconnect.com','https://*.walletconnect.org','wss://*.walletconnect.com','wss://*.walletconnect.org','https://*.reown.com'], imgSrc: ["'self'", 'blob:', 'data:'], mediaSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: secure ? [] : null } } }));
+  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], connectSrc: ["'self'",'https://*.walletconnect.com','https://*.walletconnect.org','wss://*.walletconnect.com','wss://*.walletconnect.org','https://*.reown.com'], imgSrc: ["'self'", 'blob:', 'data:', 'https://*.walletconnect.com', 'https://*.reown.com'], mediaSrc: ["'self'", 'blob:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: secure ? [] : null } } }));
   app.use((_req,res,next) => { res.set('Permissions-Policy','camera=(self), microphone=(self), geolocation=()'); next(); });
   app.get('/api/status', (_req,res)=>res.json({preview:process.env.PREVIEW_MODE==='true'}));
   app.get('/healthz', (_req,res) => { db.prepare('SELECT 1').get(); res.json({ok:true}); });
