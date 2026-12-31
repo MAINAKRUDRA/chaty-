@@ -6,10 +6,11 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
  for(const page of [a,b])await page.addInitScript(()=>{const Original=window.RTCPeerConnection;window.__pcs=[];window.RTCPeerConnection=class extends Original{constructor(c){super(c);window.__pcs.push(this);}};});
  for(const page of [a,b]){
   const signer=Wallet.createRandom();await page.exposeFunction('testWalletSign',message=>signer.signMessage(message));
-  await page.route('**/wallet.js',route=>route.fulfill({contentType:'text/javascript',body:`export async function walletProof(id){const r=await fetch('/api/wallet/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,address:'${signer.address}'})});const {message}=await r.json();return {message,signature:await window.testWalletSign(message)};}`}));
+  await page.route('**/wallet.js',route=>route.fulfill({contentType:'text/javascript',body:`export async function walletProof(id,mode){window.testWalletMode=mode;const r=await fetch('/api/wallet/challenge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,address:'${signer.address}'})});const {message}=await r.json();return {message,signature:await window.testWalletSign(message)};}`}));
  }
  const errors=[];a.on('pageerror',e=>errors.push(e.message));b.on('pageerror',e=>errors.push(e.message));
- for(const [page,name] of [[a,'Alice'],[b,'Bob']]){await page.goto('/');await page.locator('#name').fill(name);await page.locator('#password').fill('correct horse battery staple');await page.locator('#create-form button').click();await expect(page.locator('#identity-dialog')).toBeVisible();}
+ for(const [page,name] of [[a,'Alice'],[b,'Bob']]){await page.goto('/');await page.locator('#name').fill(name);await page.locator('#password').fill('correct horse battery staple');await page.locator(name==='Alice'?'#create-form [data-wallet=metamask]':'#create-form .primary').click();await expect(page.locator('#identity-dialog')).toBeVisible();}
+ expect(await a.evaluate(()=>window.testWalletMode)).toBe('metamask');
  const aid=await a.locator('#full-id').inputValue(),bid=await b.locator('#full-id').inputValue();expect(aid).toMatch(/^ct_/);
  const downloadPromise=a.waitForEvent('download');await a.locator('#backup').click();expect((await downloadPromise).suggestedFilename()).toBe('chaty-recovery.json');
  await a.locator('#identity-dialog [data-close]').click();await b.locator('#identity-dialog [data-close]').click();
@@ -27,7 +28,7 @@ test('two independent browsers exchange requests, encrypted text and a file',asy
   await a.locator('#mute').click();await expect(a.locator('#mute')).toHaveText('Unmute microphone');
   await a.locator('#hangup').click();await expect(b.locator('#call-dialog')).not.toBeVisible();
  }
- await a.locator('#settings').click();await a.locator('#lock').click();await expect(a.locator('#unlock-form')).toBeVisible();await a.locator('#unlock-password').fill('correct horse battery staple');await a.locator('#unlock-form button').click();await a.locator('.contact').click();await expect(a.locator('#messages')).toContainText('Hello from Alice');
+ await a.locator('#settings').click();await a.locator('#lock').click();await expect(a.locator('#unlock-form')).toBeVisible();await a.locator('#unlock-password').fill('correct horse battery staple');await a.locator('#unlock-form button').first().click();await a.locator('.contact').click();await expect(a.locator('#messages')).toContainText('Hello from Alice');
  expect(errors).toEqual([]);await ac.close();await bc.close();if(second!==browser)await second.close();
 });
 test('mobile entry fits viewport',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);await expect(page.locator('#create-form')).toBeVisible();});
