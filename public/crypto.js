@@ -1,11 +1,11 @@
 const enc=new TextEncoder(),dec=new TextDecoder();
 export const b64=bytes=> { let s='';for(const b of new Uint8Array(bytes))s+=String.fromCharCode(b);return btoa(s); };
 export const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-export const identityId=async pub=>'ct_'+b64(await crypto.subtle.digest('SHA-256',unb64(pub))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+export const identityId=async pub=>'ct_'+b64(await crypto.subtle.digest('SHA-256',unb64(pub))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
 export async function createIdentity(){
   const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveKey']);
   const pub=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
-  return {v:1,id:await identityId(pub),pub,privateKey:await crypto.subtle.exportKey('jwk',pair.privateKey),secret:b64(crypto.getRandomValues(new Uint8Array(32))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')};
+  return {v:1,id:await identityId(pub),pub,privateKey:await crypto.subtle.exportKey('jwk',pair.privateKey),secret:b64(crypto.getRandomValues(new Uint8Array(32))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')};
 }
 async function vaultKey(password,salt){
   const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);

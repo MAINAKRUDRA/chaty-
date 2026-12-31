@@ -26,7 +26,8 @@ public class NativeMediaTest {
   try {
    assertTrue(device.executeShellCommand("locksettings set-pin "+pin).contains("set to"));
    activity=(MainActivity)instrumentation.startActivitySync(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-   var entry=device.wait(Until.findObject(By.res("com.android.settings","password_entry")),20000);
+   var entry=device.wait(Until.findObject(By.clazz("android.widget.EditText")),20000);
+   if(entry==null){var dump=new java.io.ByteArrayOutputStream();device.dumpWindowHierarchy(dump);System.out.println(dump.toString());}
    assertNotNull("Android credential prompt must appear",entry);
    entry.setText(pin);device.pressEnter();
    Thread.sleep(1000);
@@ -34,6 +35,7 @@ public class NativeMediaTest {
    WebView web=(WebView)field.get(activity);
    String html="<html><body><h1>Native media test</h1><video id='a' autoplay playsinline muted></video><video id='b' autoplay playsinline muted></video><script>"+
     "window.result='pending';(async()=>{try{"+
+    "await import('"+BuildConfig.APP_ORIGIN+"/wallet.js');"+
     "const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});"+
     "const a=new RTCPeerConnection({iceServers:[]}),b=new RTCPeerConnection({iceServers:[]});window.peers=[a,b];window.stream=stream;"+
     "const qa=[],qb=[];a.onicecandidate=e=>{if(e.candidate){if(b.remoteDescription)b.addIceCandidate(e.candidate);else qb.push(e.candidate)}};b.onicecandidate=e=>{if(e.candidate){if(a.remoteDescription)a.addIceCandidate(e.candidate);else qa.push(e.candidate)}};"+

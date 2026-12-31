@@ -12,7 +12,7 @@
     "test": "node --test test/*.test.js",
     "test:browser": "playwright test",
     "check": "node --check server.js && node --check public/app.js && node --check public/crypto.js",
-    "build": "esbuild wallet/client.js --bundle --format=esm --outfile=public/wallet.js --minify"
+    "build": "esbuild wallet/client.js --bundle --format=esm --target=chrome83 --outfile=public/wallet.js --minify"
   },
   "repository": {
     "type": "git",
