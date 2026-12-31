@@ -75,7 +75,9 @@ public class MetaMaskLoginTest {
    stage="return after pairing";context.startActivity(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));unlock();
    stage="login signing link";waitJs(web,"!document.getElementById('metamask-open').hidden && document.getElementById('wallet-help').textContent.includes('sign')");
    eval(web,"document.getElementById('metamask-open').click()");
-   tap("request-signature-confirm-button");
+   stage="confirm SIWE login request";
+   assertNotNull("Expected SIWE account information, not a transaction",find("siwe-signing-account-info",30000));
+   tap("confirm-button");
    stage="verify Chaty login";context.startActivity(new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));unlock();
    waitJs(web,"document.getElementById('identity-dialog').open && document.getElementById('full-id').value.startsWith('ct_')");
   } finally {
